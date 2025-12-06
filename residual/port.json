@@ -1,0 +1,24 @@
+{
+  "version": 4,
+  "name": "residual_java.zip",
+  "items": [
+    "Residual.sh",
+    "residual"
+  ],
+  "items_opt": null,
+  "attr": {
+    "title": "Residual",
+    "porter": ["YourNameHere"],
+    "desc": "Residual is a survival platformer by Orangepixel. This port uses an ARM64 Java runtime to run the official Linux release natively on ARM devices.",
+    "desc_md": "Residual is a survival platformer where you explore a procedurally generated alien world after crash-landing your ship.\n\nThis PortMaster package runs the official Linux edition using an ARM64 Java runtime (OpenJDK) for better performance than x86 emulation.",
+    "inst": "1) Buy Residual on GOG and install the **Linux** version.\n2) Copy `residual.jar` and the `app/` folder into `ports/residual/gamedata/` on your SD card.\n3) Download an ARM64 OpenJDK/JRE (e.g. Temurin/Adoptium) and extract it into `ports/residual/jre/` so that `jre/bin/java` exists.\n4) (Recommended) Install the `Westonpack 0.2` runtime in PortMaster Runtime Manager for best OpenGL/X11 compatibility.\n5) Run Residual from the Ports menu.",
+    "genres": ["Adventure", "Platformer", "Survival"],
+    "image": {},
+    "rtr": false,
+    "runtime": "Westonpack 0.2",
+    "availability": "paid",
+    "reqs": [],
+    "arch": ["aarch64"],
+    "min_glibc": ""
+  }
+}
