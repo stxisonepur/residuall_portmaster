@@ -1,2 +1,5 @@
 residual/gameinfo.xml
 residual/log.txt
+residual/gamedata/residual.jar
+residual/gamedata/residual_crashlog_*.txt
+

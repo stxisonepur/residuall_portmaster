@@ -26,92 +26,82 @@ mkdir -p "$CONFDIR"
 cd "$GAMEDIR" || exit 1
 
 > "$GAMEDIR/log.txt" && exec > >(tee "$GAMEDIR/log.txt") 2>&1
-echo "=== Residual – Box64 + Westonpack ==="
+echo "=== Residual – Zulu aarch64 runtime + Westonpack ==="
 
 export XDG_DATA_HOME="$CONFDIR"
 export XDG_CONFIG_HOME="$CONFDIR"
 export XDG_CACHE_HOME="$CONFDIR"
 export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
 
-######### Check game data #########
-if [ ! -f "$GAMEDIR/gamedata/residual" ]; then
-  pm_message "residual launcher not found.\nCopy your GOG Residual Linux folder (residual, residual.jar, runtime/, app/) into ports/residual/gamedata/."
+######### Check jar #########
+JAR="$GAMEDIR/gamedata/residual.jar"
+if [ ! -f "$JAR" ]; then
+  pm_message "residual.jar not found."
   sleep 5
   pm_finish
   exit 1
 fi
-
-GAME="./residual"
-
-######### Box64 #########
-BOX64_BIN="$GAMEDIR/box64/box64"
-if [ ! -x "$BOX64_BIN" ]; then
-  pm_message "Box64 binary missing.\nPlace your compiled box64 at ports/residual/box64/box64."
-  sleep 5
-  pm_finish
-  exit 1
-fi
-
-export PATH="$GAMEDIR/box64:$PATH"
-export LD_LIBRARY_PATH="$GAMEDIR/box64/lib:$GAMEDIR/tools/libs.aarch64:$LD_LIBRARY_PATH"
-
-# Box64 tuning
-export BOX64_DYNAREC_STRONGMEM=1
-export BOX64_LOG=0
 
 ######### gptokeyb #########
 if [ -n "$GPTOKEYB" ]; then
-  # do NOT quote $GPTOKEYB so its built-in args (e.g. -1) are preserved
   $GPTOKEYB "residual" -c "$GAMEDIR/Residual.gptk" &
 fi
 
-######### Mount Weston runtime #########
-weston_dir=/tmp/weston
+######### Optional ARM extra libs #########
+# Ensure the libs folder exists
+if [ ! -d "$GAMEDIR/tools/libs.aarch64" ]; then
+    mkdir -p "$GAMEDIR/tools/libs.aarch64"
+fi
+export LD_LIBRARY_PATH="$GAMEDIR/tools/libs.aarch64:$LD_LIBRARY_PATH"
+
+######### Java options #########
+# 1. Memory limits
+# 2. Tell steamworks4j to look in our local libs folder, NOT /tmp
+JAVA_OPTS="-Xms256m -Xmx512m -Dcom.codedisaster.steamworks.SharedLibraryPath=$GAMEDIR/tools/libs.aarch64"
+
+###########################################################
+# Helper: pick runtime file
+###########################################################
+pick_runtime() {
+  local base="$1"
+  local outvar="$2"
+  local cand1="$controlfolder/libs/${base}.squashfs"
+  local cand2="$controlfolder/libs/${base}.aarch64.squashfs"
+  if [ -f "$cand1" ]; then eval "$outvar=\"$cand1\""; elif [ -f "$cand2" ]; then eval "$outvar=\"$cand2\""; else eval "$outvar=\"\""; fi
+}
+
+###########################################################
+# Mount Runtimes
+###########################################################
+weston_dir=/tmp/weston_residual
 $ESUDO mkdir -p "${weston_dir}"
-weston_runtime="weston_pkg_0.2"
+pick_runtime "weston_pkg_0.2" WESTON_SQUASH
+$ESUDO mount "$WESTON_SQUASH" "${weston_dir}"
 
-if [ ! -f "$controlfolder/libs/${weston_runtime}.squashfs" ]; then
-  if [ ! -f "$controlfolder/harbourmaster" ]; then
-    pm_message "This port requires the latest PortMaster to run, please go to https://portmaster.games/ for more info."
-    sleep 5
-    pm_finish
-    exit 1
-  fi
-  $ESUDO "$controlfolder/harbourmaster" --quiet --no-check runtime_check "${weston_runtime}.squashfs"
-fi
+zulu_dir=/tmp/zulu17
+$ESUDO mkdir -p "${zulu_dir}"
+pick_runtime "zulu17.54.21-ca-jre17.0.13-linux" ZULU_SQUASH
+$ESUDO mount "$ZULU_SQUASH" "${zulu_dir}"
+JAVABIN="$zulu_dir/bin/java"
 
-if [[ "$PM_CAN_MOUNT" != "N" ]]; then
-  $ESUDO umount "${weston_dir}" 2>/dev/null || true
-fi
-
-$ESUDO mount "$controlfolder/libs/${weston_runtime}.squashfs" "${weston_dir}"
-
-######### Run game via westonwrap.sh + Box64 #########
-pm_platform_helper "residual_box64_weston"
+###########################################################
+# Run Game
+###########################################################
+pm_platform_helper "residual_zulu_weston"
 
 cd "$GAMEDIR/gamedata" || exit 1
 
-# x86_64 libs for Box64: GOG runtime + Westonpack amd64 libs + optional local
-BOX64_LD="$GAMEDIR/gamedata/runtime/lib:/tmp/weston/lib_amd64:$GAMEDIR/box64/lib"
-
-# Turn on Box64 logging while debugging
-export BOX64_LOG=1
-
-# Limit Java heap so it fits into Box64 address space
-# If it still fails, shrink Xmx to 384m or 256m
-export _JAVA_OPTIONS="-Xms16m -Xmx96m -XX:-UseCompressedOops"
-export JAVA_TOOL_OPTIONS="-Xms16m -Xmx96m -XX:-UseCompressedOops"
-
+# We pass LD_LIBRARY_PATH explicitly in the env
 $ESUDO env WRAPPED_LIBRARY_PATH="$GAMEDIR/tools/libs.aarch64" \
-  BOX64_LD_LIBRARY_PATH="$BOX64_LD" \
-  LIBGL_NOBANNER=1 \
   "$weston_dir/westonwrap.sh" headless noop kiosk crusty_glx_gl4es \
-    "$BOX64_BIN" "$GAME"
+    "$JAVABIN" $JAVA_OPTS -jar "$JAR"
 
-# Cleanup Weston
+###########################################################
+# Cleanup
+###########################################################
 "$weston_dir/westonwrap.sh" cleanup 2>/dev/null || true
 if [[ "$PM_CAN_MOUNT" != "N" ]]; then
   $ESUDO umount "${weston_dir}" 2>/dev/null || true
+  $ESUDO umount "${zulu_dir}" 2>/dev/null || true
 fi
-
 pm_finish
