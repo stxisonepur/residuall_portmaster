@@ -57,7 +57,7 @@ export LD_LIBRARY_PATH="$GAMEDIR/tools/libs.aarch64:$LD_LIBRARY_PATH"
 ######### Java options #########
 # 1. Memory limits
 # 2. Tell steamworks4j to look in our local libs folder, NOT /tmp
-JAVA_OPTS="-Xms256m -Xmx512m -Dcom.codedisaster.steamworks.SharedLibraryPath=$GAMEDIR/tools/libs.aarch64"
+JAVA_OPTS="-Xms256m -Xmx512m -Djava.io.tmpdir=$GAMEDIR/fake_tmp"
 
 ###########################################################
 # Helper: pick runtime file
